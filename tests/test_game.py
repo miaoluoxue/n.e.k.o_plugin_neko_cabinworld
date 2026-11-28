@@ -254,21 +254,30 @@ def test_room_layout_placement_is_saved_and_reset(tmp_path):
     game = CabinGame(_world(), CabinOptions(), tmp_path / "save.json", now=1000)
     game.data["room"] = "bedroom"
     assert game.save_layout(
-        "cat_bed", 210, 300, rotation=1, elevation=0.82, now=1001
+        "table_lamp", 210, 300, rotation=1, elevation=0.82, now=1001
     )["ok"]
     layout = game.snapshot(1001)["layout"]
-    assert layout["cat_bed"]["x"] == 210
-    assert layout["cat_bed"]["rotation"] == 1
-    assert layout["cat_bed"]["elevation"] == 0.82
+    assert layout["table_lamp"]["x"] == 210
+    assert layout["table_lamp"]["rotation"] == 1
+    assert layout["table_lamp"]["elevation"] == 0.82
     assert game.reset_layout(now=1002)["ok"]
     assert game.snapshot(1002)["layout"] == {}
+
+
+def test_floor_furniture_elevation_is_grounded(tmp_path):
+    game = CabinGame(_world(), CabinOptions(), tmp_path / "save.json", now=1000)
+    game.data["room"] = "bedroom"
+    assert game.save_layout(
+        "cat_bed", 210, 300, rotation=1, elevation=0.82, now=1001
+    )["ok"]
+    assert game.snapshot(1001)["layout"]["cat_bed"]["elevation"] == 0.0
 
 
 def test_whole_house_layout_and_position_are_room_addressable(tmp_path):
     game = CabinGame(_world(), CabinOptions(), tmp_path / "save.json", now=1000)
     game.data["room"] = "home"
     saved = game.save_layout(
-        "cat_bed",
+        "table_lamp",
         210,
         300,
         rotation=1,
@@ -280,7 +289,7 @@ def test_whole_house_layout_and_position_are_room_addressable(tmp_path):
     state = game.snapshot(1001)
     assert state["room"] == "home"
     assert state["layout"] == {}
-    assert state["house_layout"]["bedroom"]["cat_bed"]["x"] == 210
+    assert state["house_layout"]["bedroom"]["table_lamp"]["x"] == 210
 
     moved = game.sync_house_position("bedroom", 410, 390, now=1002)
     assert moved["ok"], moved

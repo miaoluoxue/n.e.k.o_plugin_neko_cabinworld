@@ -609,7 +609,7 @@ function persistFurniture(record, next) {
     x: Math.round(next.x),
     y: Math.round(next.y),
     rotation: ((Number(next.rotation) || 0) % 4 + 4) % 4,
-    elevation: Number(next.elevation) || 0,
+    elevation: Number(record.current?.elevation) || 0,
   };
   saveLocalLayout();
   void callHostAction("save_layout", {
@@ -660,6 +660,7 @@ function rotateSelected() {
   );
   persistFurniture(record, placed);
   world.selectObject(selectedId);
+  world.rebuildNavigation();
   needsRender = true;
 }
 

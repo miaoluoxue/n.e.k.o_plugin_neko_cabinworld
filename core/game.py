@@ -21,6 +21,17 @@ from .adapters import ReservedVisitorAdapter, SingleResidentAdapter
 from .boardgame import BOARDS
 
 STAT_KEYS = ("satiety", "hydration", "joy", "energy", "calm", "warmth")
+TABLETOP_IDS = frozenset(
+    {
+        "microwave",
+        "rice_cooker",
+        "electric_kettle",
+        "air_fryer",
+        "coffee_machine",
+        "hair_dryer",
+        "table_lamp",
+    }
+)
 LOCAL_TZ = ZoneInfo("Asia/Shanghai")
 STAT_LABELS = {
     "satiety": "饱腹",
@@ -357,14 +368,17 @@ class CabinGame:
                 for object_id, position in entries.items():
                     if not isinstance(object_id, str) or not isinstance(position, dict):
                         continue
+                    elevation = max(
+                        0.0,
+                        min(1.4, _safe_float(position.get("elevation"), 0)),
+                    )
+                    if object_id not in TABLETOP_IDS:
+                        elevation = 0.0
                     clean_entries[object_id] = {
                         "x": _safe_float(position.get("x"), 480),
                         "y": _safe_float(position.get("y"), 300),
                         "rotation": _safe_int(position.get("rotation"), 0) % 4,
-                        "elevation": max(
-                            0.0,
-                            min(1.4, _safe_float(position.get("elevation"), 0)),
-                        ),
+                        "elevation": elevation,
                     }
                 layout[room_id] = clean_entries
         custom_objects: dict[str, list[dict[str, Any]]] = {}
@@ -1715,11 +1729,14 @@ class CabinGame:
             return {"ok": False, "error": "这个房间没有该物件"}
         self._touch_user(stamp)
         room_layout = self.data["layout"].setdefault(target_room, {})
+        safe_elevation = max(0.0, min(1.4, float(elevation)))
+        if object_id not in TABLETOP_IDS:
+            safe_elevation = 0.0
         room_layout[object_id] = {
             "x": max(60.0, min(900.0, float(x))),
             "y": max(140.0, min(480.0, float(y))),
             "rotation": int(rotation) % 4,
-            "elevation": max(0.0, min(1.4, float(elevation))),
+            "elevation": safe_elevation,
         }
         self._save()
         return {"ok": True, "summary": "布置已保存", "state": self.snapshot(stamp)}

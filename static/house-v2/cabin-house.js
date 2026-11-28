@@ -209,6 +209,9 @@ const CELL_SIZE = 0.22;
 const CAT_RADIUS = 0.14;
 const FURNITURE_GRID = 0.25;
 const WALL_ATTACH_DISTANCE = 0.62;
+const DOOR_CLEARANCE = 0.08;
+const VERTICAL_TOUCH_EPSILON = 0.02;
+const DEFAULT_FURNITURE_HEIGHT = 0.6;
 const SURFACE_TEXTURES = new Map();
 const WALL_TEXTURES = new Map();
 let TOON_GRADIENT = null;
@@ -1770,6 +1773,7 @@ export class CabinHouseWorld {
         const renderSize = {
           width: Math.max(0.08, localSize.x),
           depth: Math.max(0.08, localSize.z),
+          height: Math.max(0.08, localSize.y),
         };
         this.furnitureRoot.add(group);
         this.furniture.set(object.id, { object, room, group, renderSize });
@@ -1944,27 +1948,48 @@ export class CabinHouseWorld {
       const x = Number(stored.x ?? fallback.x);
       const y = Number(stored.y ?? fallback.y);
       const rotation = Number(stored.rotation ?? fallback.rotation) % 4;
-      const elevation = Number(stored.elevation ?? fallback.elevation) || 0;
-      const position = gameToWorld(record.room, record.object, x, y, elevation);
-      record.group.position.copy(position);
+      record.group.position.copy(gameToWorld(record.room, record.object, x, y, 0));
       record.group.rotation.y = rotation * Math.PI / 2;
-      record.current = { x, y, rotation, elevation };
+      record.current = { x, y, rotation, elevation: 0 };
       const size = objectPixelSize(record.object);
       record.footprint = rotatedSize(record.room, size.width, size.height, rotation);
+    }
+    // Resolve tabletop height after every support has its final position.
+    for (const [id, record] of this.furniture) {
+      const elevation = this.furnitureElevation(id, record.current.x, record.current.y);
+      record.current.elevation = elevation;
+      record.group.position.y = elevation;
     }
     this.refreshContactShadows();
     this.rebuildNavigation();
   }
 
-  setFurnitureTransform(id, x, y, rotation = 0, elevation = 0) {
+  furnitureElevation(id, x, y) {
+    if (!TABLETOP_IDS.has(id)) return 0;
+    return this.supportElevationAt(id, x, y);
+  }
+
+  refreshTabletopElevations(roomId) {
+    for (const [id, record] of this.furniture) {
+      if (record.room.id !== roomId || !TABLETOP_IDS.has(id)) continue;
+      const elevation = this.supportElevationAt(id, record.current.x, record.current.y);
+      if (Math.abs(elevation - (Number(record.current.elevation) || 0)) < 0.0001) continue;
+      record.current.elevation = elevation;
+      record.group.position.y = elevation;
+    }
+  }
+
+  setFurnitureTransform(id, x, y, rotation = 0) {
     const record = this.furniture.get(id);
     if (!record) return null;
+    const elevation = this.furnitureElevation(id, x, y);
     const position = gameToWorld(record.room, record.object, x, y, elevation);
     record.group.position.copy(position);
     record.group.rotation.y = rotation * Math.PI / 2;
     record.current = { x, y, rotation, elevation };
     const size = objectPixelSize(record.object);
     record.footprint = rotatedSize(record.room, size.width, size.height, rotation);
+    this.refreshTabletopElevations(record.room.id);
     this.refreshContactShadows();
     return position;
   }
@@ -2052,7 +2077,35 @@ export class CabinHouseWorld {
     };
   }
 
-  placementIsFree(id, x, y, rotation, elevation = null) {
+  furnitureHeight(record) {
+    return Math.max(
+      0.08,
+      Number(record.renderSize?.height) || DEFAULT_FURNITURE_HEIGHT,
+    );
+  }
+
+  placementBlocksDoorway(bounds) {
+    const halfWall = 0.08 + CAT_RADIUS;
+    for (const doorway of this.doorNavZones) {
+      const door = doorway.axis === "x"
+        ? {
+            minX: doorway.from - DOOR_CLEARANCE,
+            maxX: doorway.to + DOOR_CLEARANCE,
+            minZ: doorway.fixed - halfWall - DOOR_CLEARANCE,
+            maxZ: doorway.fixed + halfWall + DOOR_CLEARANCE,
+          }
+        : {
+            minX: doorway.fixed - halfWall - DOOR_CLEARANCE,
+            maxX: doorway.fixed + halfWall + DOOR_CLEARANCE,
+            minZ: doorway.from - DOOR_CLEARANCE,
+            maxZ: doorway.to + DOOR_CLEARANCE,
+          };
+      if (intersectsAabb(bounds, door)) return true;
+    }
+    return false;
+  }
+
+  placementIsFree(id, x, y, rotation) {
     const record = this.furniture.get(id);
     if (!record) return false;
     const room = record.room;
@@ -2065,16 +2118,17 @@ export class CabinHouseWorld {
       || candidate.minZ < room.z0 + margin
       || candidate.maxZ > room.z1 - margin
     ) return false;
+    if (this.placementBlocksDoorway(candidate)) return false;
+    const candidateElevation = this.furnitureElevation(id, x, y);
+    const candidateHeight = this.furnitureHeight(record);
+    const candidateTop = candidateElevation + candidateHeight;
     for (const [otherId, other] of this.furniture) {
       if (otherId === id || other.room.id !== room.id) continue;
       if (NON_BLOCKING_FURNITURE.has(otherId)) continue;
-      const candidateElevation = Number(
-        elevation ?? record.current?.elevation ?? 0,
-      );
       const otherElevation = Number(other.current?.elevation) || 0;
-      if (TABLETOP_IDS.has(id) && SUPPORT_HEIGHT[otherId]) continue;
-      if (TABLETOP_IDS.has(otherId) && SUPPORT_HEIGHT[id]) continue;
-      if (Math.abs(candidateElevation - otherElevation) > 0.22) continue;
+      const otherTop = otherElevation + this.furnitureHeight(other);
+      if (candidateTop <= otherElevation + VERTICAL_TOUCH_EPSILON) continue;
+      if (candidateElevation >= otherTop - VERTICAL_TOUCH_EPSILON) continue;
       const otherBounds = this.furnitureBounds(other);
       const padded = {
         minX: otherBounds.minX - 0.03,
