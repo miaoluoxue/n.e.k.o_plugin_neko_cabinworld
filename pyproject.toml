@@ -14,7 +14,7 @@ exclude_dirs = [
     ".pytest_cache",
     ".ruff_cache",
     "__pycache__",
-    "docs",
+    "docs/images",
     "tools",
     "art-source",
 ]
@@ -24,4 +24,12 @@ exclude_files = [
     "pyproject.toml",
     "README.md",
     "start-dev.bat",
+    "docs/ASSET-PROGRESS.md",
+    "docs/ASSET-PROMPTS.md",
+    "docs/ASSET-RIGHTS.md",
+    "docs/DESIGN-NOTES.md",
+    "docs/HOST-INTEGRATION.md",
+    "docs/README.md",
+    "docs/STANDALONE.md",
+    "docs/V2-PROGRESS.md",
 ]

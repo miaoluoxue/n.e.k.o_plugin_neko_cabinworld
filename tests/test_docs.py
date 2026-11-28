@@ -101,4 +101,14 @@ def test_project_and_third_party_licenses_are_complete():
     assert manifest["plugin"]["author"]["name"] == "miaoluoxue"
     assert (ROOT / "THIRD-PARTY-NOTICES.md").is_file()
     assert (ROOT / "static" / "vendor" / "three" / "LICENSE.txt").is_file()
-    assert (ROOT / "static" / "vendor" / "furniture" / "LICENSE.txt").is_file()
+
+
+def test_packaged_ui_guide_is_kept_in_build():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    build = project["tool"]["neko"]["build"]
+    assert "docs" not in build["exclude_dirs"]
+    assert "docs/images" in build["exclude_dirs"]
+    assert "docs/ASSET-PROGRESS.md" in build["exclude_files"]
+    manifest = tomllib.loads((ROOT / "plugin.toml").read_text(encoding="utf-8"))
+    guide = manifest["plugin"]["ui"]["guide"][0]["entry"]
+    assert (ROOT / guide).is_file()

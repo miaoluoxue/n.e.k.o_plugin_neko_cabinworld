@@ -90,7 +90,6 @@ def test_v2_runtime_assets_are_present():
         "humidifier",
     }
     assert (ROOT / "static" / "iso-room.js").is_file()
-    assert (ROOT / "static" / "vendor" / "furniture" / "assets.js").is_file()
     v2 = ROOT / "static" / "house-v2"
     for name in (
         "index.html",
@@ -194,19 +193,16 @@ def test_house_v2_lighting_is_local_and_smoke_testable():
     assert "https://" not in actor
 
 
-def test_house_v2_loads_and_uses_furniture_library():
+def test_house_v2_builds_furniture_without_legacy_library():
     root = ROOT / "static" / "house-v2"
     main = (root / "main.js").read_text(encoding="utf-8")
     scene = (root / "cabin-house.js").read_text(encoding="utf-8")
     furniture = (ROOT / "static" / "iso-room.js").read_text(encoding="utf-8")
-    library = ROOT / "static" / "vendor" / "furniture" / "assets.js"
-    license_file = ROOT / "static" / "vendor" / "furniture" / "LICENSE.txt"
 
-    assert library.is_file() and library.stat().st_size > 30_000
-    assert license_file.is_file()
-    assert "MIT License" in license_file.read_text(encoding="utf-8")
-    assert "window.THREE = THREE" in main
-    assert "../vendor/furniture/assets.js" in main
+    assert "loadFurnitureLibrary" not in main
+    assert "../vendor/furniture/assets.js" not in main
+    assert "window.THREE = THREE" not in main
+    assert "createFurnitureEntity(THREE, object)" in scene
     assert "buildFromFurnitureLibrary" in furniture
     for builder in (
         'cat_bed: "bed"',

@@ -33,20 +33,6 @@ const nightButton = document.querySelector("#light-toggle");
 const layoutButton = document.querySelector("#layout-toggle");
 const furnitureButton = document.querySelector("#furniture-toggle");
 
-async function loadFurnitureLibrary() {
-  // The reference library is a classic script and expects a global THREE.
-  // Point it at this module instance to avoid loading a second renderer copy.
-  window.THREE = THREE;
-  if (window.PR?.builders) return window.PR;
-  try {
-    await import("../vendor/furniture/assets.js?v=furniture-models-1");
-    return window.PR || null;
-  } catch (error) {
-    console.warn("furniture model library unavailable", error);
-    return null;
-  }
-}
-
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: QUALITY === "high",
@@ -201,6 +187,20 @@ function worldToGame(room, x, z) {
 }
 
 function restoreCatPosition(state) {
+  const roomId = String(state?.room || "living");
+  const room = HOUSE_ROOMS[roomId] || HOUSE_ROOMS.living;
+  const position = state?.position;
+  if (
+    hostReady
+    && position
+    && Number.isFinite(Number(position.x))
+    && Number.isFinite(Number(position.y))
+  ) {
+    const point = gameToWorld(room, position.x, position.y);
+    cat.x = point.x;
+    cat.z = point.z;
+    return;
+  }
   try {
     const local = JSON.parse(localStorage.getItem(LOCAL_CAT_KEY) || "null");
     if (local && Number.isFinite(local.x) && Number.isFinite(local.z)) {
@@ -211,10 +211,7 @@ function restoreCatPosition(state) {
   } catch {
     // Ignore malformed local preview state.
   }
-  const roomId = String(state?.room || "living");
-  const room = HOUSE_ROOMS[roomId] || HOUSE_ROOMS.living;
-  const position = state?.position || { x: 480, y: 450 };
-  const point = gameToWorld(room, position.x, position.y);
+  const point = gameToWorld(room, 480, 450);
   cat.x = point.x;
   cat.z = point.z;
 }
@@ -1018,7 +1015,6 @@ function frame(now) {
 }
 
 async function boot() {
-  await loadFurnitureLibrary();
   worldData = await fetch("../world.json?v=house-v2-own-1", { cache: "no-store" })
     .then((response) => {
       if (!response.ok) throw new Error("world.json 加载失败");

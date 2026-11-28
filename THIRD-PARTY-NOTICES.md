@@ -5,18 +5,10 @@
 
 ## Three.js
 
-- Location: `static/vendor/three/`
+- Location: `static/house-v2/vendor/`
+- Version: 0.160.0
 - License: MIT
 - License text: `static/vendor/three/LICENSE.txt`
-
-## Furniture model library
-
-- Location: `static/vendor/furniture/`
-- License: MIT
-- License text: `static/vendor/furniture/LICENSE.txt`
-
-The copyright and permission notices in those license files must be retained
-when redistributing the corresponding third-party code.
 
 ## Yui character assets
 

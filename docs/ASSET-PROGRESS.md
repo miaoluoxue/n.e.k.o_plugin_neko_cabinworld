@@ -12,7 +12,7 @@
 - 本地调试：双击仓库根目录的 `start-dev.bat`
 - 本地后端：`tools/dev/standalone_server.py`
 - 世界数据：`static/world.json`
-- 家具构建：`static/iso-room.js`、`static/vendor/furniture/assets.js`
+- 家具构建：`static/iso-room.js`（旧版兼容）与 `static/house-v2/cabin-house.js`（V2 程序化家具）
 - 全屋场景：`static/house-v2/cabin-house.js`
 
 本地调试服务同时提供前端静态文件、真实的 `CabinSessionStore` 后端和宿主兼容
@@ -65,8 +65,8 @@ Git。
 - `static/assets/cat/`：猫娘动作兜底图。
 - `static/assets/materials/walls/`：六套墙面颜色、法线和粗糙度。
 - `static/assets/materials/floors/`：六套地面材质。
-- `static/vendor/three/`：Three.js 模块和许可。
-- `static/vendor/furniture/`：家具模型库和许可。
+- `static/house-v2/vendor/`：Three.js、GLTFLoader 和几何工具。
+- `static/vendor/three/`：Three.js 的 MIT 许可文本。
 - `art-source/furniture/five-view/`：15 张卧室、客厅、书房、阳台和家电五视图设计稿，
   只作为后续建模源，不进入运行时。
 

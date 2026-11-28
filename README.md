@@ -27,7 +27,8 @@ N.E.K.O 的 HTML 原生生活模拟插件。猫娘拥有身体、零花钱和一
 - `core/`：游戏状态、存档、规则和适配器。
 - `static/house-v2/`：唯一的浏览器入口和连续住宅运行时。
 - `static/assets/`：V2 运行所需的角色模型与墙面/地面材质。
-- `static/vendor/`：Three.js 和家具模型库。
+- `static/house-v2/vendor/`：V2 运行所需的 Three.js、GLTFLoader 和几何工具。
+- `static/vendor/three/`：Three.js 的 MIT 许可证文本。
 - `tools/dev/`：不依赖宿主的本地前后端调试服务器。
 - `docs/`：玩法、素材、进度和本地调试文档。
 - `tests/`：Python 规则、静态资源与本地服务烟雾测试。
@@ -161,12 +162,10 @@ V2 的家具碰撞来自合并后的真实模型几何，而不是旧俯视贴�
 门洞封墙，因此家具能贴墙但不会把门堵死。六间房已在 1280×720 下完成门位、遮挡与
 默认落点检查，检查总览见 `docs/images/rooms/v2-six-room-check-1280.png`。
 
-Three.js 位于 `static/vendor/three/`，家具模型构建器位于
-`static/vendor/furniture/assets.js`。第三方代码许可保存在
-`static/vendor/furniture/LICENSE.txt`。
-全屋 V2 的建筑、家具和光照代码位于 `static/house-v2/cabin-house.js`，
-启动时会直接加载 `assets.js` 的床、书架、沙发、电视等家具构建器，并映射到
-本项目房间；全屋尺寸、碰撞、互动点和相机仍由本项目维护。
+Three.js 运行时位于 `static/house-v2/vendor/`，包含固定版本的
+`three.module.js`、`GLTFLoader.js` 和 `BufferGeometryUtils.js`；许可证文本位于
+`static/vendor/three/LICENSE.txt`。V2 的家具由 `cabin-house.js` 程序化构建，
+不依赖旧的参考家具库；新克隆可以直接启动。
 
 ## 开发检查
 
