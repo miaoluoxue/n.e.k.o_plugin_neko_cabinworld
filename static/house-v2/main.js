@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.js";
 import { TOPDOWN_LAYOUTS } from "../topdown.js";
-import { CabinHouseWorld, HOUSE_ROOMS, ROOM_CAMERAS } from "./cabin-house.js?v=house-post-21";
+import { CabinHouseWorld, HOUSE_ROOMS, ROOM_CAMERAS } from "./cabin-house.js?v=house-walk-1";
 import { HousePostPipeline } from "./post-pipeline.js?v=house-post-3";
 
 const PLUGIN_ID = "neko_cabinworld";
@@ -11,6 +11,16 @@ const LOCAL_LAYOUT_KEY = "neko-cabin-v2-layout-v1";
 const LOCAL_CAT_KEY = "neko-cabin-v2-cat-v1";
 const GAME_BOUNDS = Object.freeze({ x0: 62, y0: 112, width: 836, height: 386 });
 const CAT_SPEED = 1.08;
+const CAT_TURN_RATE = 7.2;
+const CAT_ACCEL = 9;
+const CAT_ARRIVE_RADIUS = 0.42;
+const CAT_MIN_SPEED = 0.18;
+const DIRECTION_YAW = Object.freeze({
+  up: 0,
+  right: -Math.PI / 2,
+  down: Math.PI,
+  left: Math.PI / 2,
+});
 const requestedQuality = new URLSearchParams(location.search).get("q");
 const QUALITY = ["high", "balanced", "low"].includes(requestedQuality)
   ? requestedQuality
@@ -119,10 +129,16 @@ let idleUntil = 0;
 const cat = {
   x: 6.75,
   z: 7.15,
+  yaw: DIRECTION_YAW.down,
   direction: "down",
+  speed: 0,
+  distance: 0,
+  mode: "idle",
   moving: false,
+  goal: null,
   path: [],
   pathIndex: 0,
+  pathVersion: 0,
   pendingObjectId: "",
   busyUntil: 0,
   pose: null,
@@ -142,6 +158,25 @@ function sleep(ms) {
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
+}
+
+function shortestAngle(value) {
+  return Math.atan2(Math.sin(value), Math.cos(value));
+}
+
+function yawForDirection(direction) {
+  return DIRECTION_YAW[direction] ?? DIRECTION_YAW.down;
+}
+
+function directionForYaw(yaw) {
+  const step = Math.round(shortestAngle(yaw) / (Math.PI / 2));
+  return {
+    0: "up",
+    1: "left",
+    2: "down",
+    "-1": "right",
+    "-2": "down",
+  }[step] || "down";
 }
 
 function showToast(message, error = false) {
@@ -206,6 +241,7 @@ function restoreCatPosition(state) {
     if (local && Number.isFinite(local.x) && Number.isFinite(local.z)) {
       cat.x = local.x;
       cat.z = local.z;
+      cat.yaw = yawForDirection(cat.direction);
       return;
     }
   } catch {
@@ -217,6 +253,7 @@ function restoreCatPosition(state) {
   const point = gameToWorld(room, position.x, position.y);
   cat.x = point.x;
   cat.z = point.z;
+  cat.yaw = yawForDirection(cat.direction);
 }
 
 function saveCatPosition() {
@@ -408,18 +445,34 @@ function startCharacterPose(target, duration = 0.52) {
     started: performance.now(),
     duration: Math.max(0.12, duration),
   };
+  cat.mode = "posing";
+  cat.moving = false;
+  cat.speed = 0;
+  cat.distance = 0;
+  cat.path = [];
+  cat.pathIndex = 0;
+  cat.goal = null;
   needsRender = true;
 }
 
 function updateCharacterPose(now) {
-  if (!cat.pose) return;
+  if (!cat.pose || cat.mode !== "posing") return;
   const elapsed = (now - cat.pose.started) / 1000;
   const t = clamp(elapsed / cat.pose.duration, 0, 1);
   const eased = t * t * (3 - 2 * t);
   cat.x = cat.pose.fromX + (cat.pose.toX - cat.pose.fromX) * eased;
   cat.z = cat.pose.fromZ + (cat.pose.toZ - cat.pose.fromZ) * eased;
-  if (t > 0.42) cat.direction = cat.pose.direction;
-  if (t >= 1) cat.pose = null;
+  if (t > 0.42) {
+    cat.direction = cat.pose.direction;
+    cat.yaw = yawForDirection(cat.direction);
+  }
+  if (t >= 1) {
+    cat.pose = null;
+    cat.mode = now < cat.busyUntil ? "interacting" : "idle";
+    cat.moving = false;
+    cat.speed = 0;
+    cat.distance = 0;
+  }
   needsRender = true;
 }
 
@@ -427,6 +480,14 @@ async function performObjectUse(record, use) {
   closeObjectActions();
   const duration = Math.max(1.2, Number(use.duration) || 3);
   cat.busyUntil = performance.now() + duration * 1000;
+  cat.mode = "interacting";
+  cat.moving = false;
+  cat.speed = 0;
+  cat.distance = 0;
+  cat.pose = null;
+  cat.path = [];
+  cat.pathIndex = 0;
+  cat.goal = null;
   showBubble(use.label || "开始互动", 2400);
   showToast(`${record.object.name} · ${use.label || "互动"}`);
   const useText = `${record.object.id} ${use.id} ${use.label || ""}`;
@@ -525,15 +586,29 @@ function setFurnitureVisible(visible, notify = true) {
 
 function setPath(target, pendingObjectId = "") {
   if (!world) return false;
+  if (cat.mode === "interacting" && performance.now() >= cat.busyUntil) {
+    cat.mode = "idle";
+  }
+  if (cat.mode === "interacting" || cat.mode === "posing") {
+    showToast("她正在互动，先等动作结束", true);
+    return false;
+  }
   const path = world.findPath({ x: cat.x, z: cat.z }, target);
   if (!path.length) {
     showToast("这条路被家具或墙挡住了", true);
     return false;
   }
+  cat.goal = { x: target.x, z: target.z };
   cat.path = path;
   cat.pathIndex = 0;
+  cat.pathVersion = world.navVersion ?? 0;
   cat.pendingObjectId = pendingObjectId;
-  cat.moving = true;
+  cat.mode = "walking";
+  cat.pose = null;
+  cat.busyUntil = 0;
+  cat.speed = 0;
+  cat.distance = 0;
+  cat.moving = false;
   cat.poseSession += 1;
   closeObjectActions();
   needsRender = true;
@@ -557,34 +632,96 @@ function approachObject(id) {
   hoverName.textContent = `正在走向${record.object.name}`;
 }
 
+function finishPath() {
+  cat.mode = "idle";
+  cat.moving = false;
+  cat.speed = 0;
+  cat.distance = 0;
+  cat.path = [];
+  cat.pathIndex = 0;
+  cat.goal = null;
+  needsRender = true;
+  const pending = cat.pendingObjectId;
+  cat.pendingObjectId = "";
+  saveCatPosition();
+  syncHostPosition();
+  if (pending) showObjectActions(pending);
+}
+
 function updateCat(dt, now) {
-  if (!cat.moving || now < cat.busyUntil) return;
+  if (cat.mode === "interacting" && now >= cat.busyUntil) cat.mode = "idle";
+  if (cat.mode !== "walking") return;
+
+  const navVersion = world?.navVersion ?? cat.pathVersion;
+  if (cat.pathVersion !== navVersion) {
+    const goal = cat.goal;
+    const path = goal ? world.findPath({ x: cat.x, z: cat.z }, goal) : [];
+    cat.pathVersion = navVersion;
+    if (!path.length) {
+      cat.mode = "idle";
+      cat.moving = false;
+      cat.speed = 0;
+      cat.distance = 0;
+      cat.path = [];
+      cat.pathIndex = 0;
+      cat.goal = null;
+      cat.pendingObjectId = "";
+      showToast("家具移动后这条路走不通了", true);
+      return;
+    }
+    cat.path = path;
+    cat.pathIndex = 0;
+  }
+
+  while (cat.pathIndex < cat.path.length) {
+    const node = cat.path[cat.pathIndex];
+    if (Math.hypot(node.x - cat.x, node.z - cat.z) > 0.06) break;
+    cat.pathIndex += 1;
+  }
+
   const target = cat.path[cat.pathIndex];
   if (!target) {
-    cat.moving = false;
-    const pending = cat.pendingObjectId;
-    cat.pendingObjectId = "";
-    saveCatPosition();
-    syncHostPosition();
-    if (pending) showObjectActions(pending);
+    finishPath();
     return;
   }
+
   const dx = target.x - cat.x;
   const dz = target.z - cat.z;
   const distance = Math.hypot(dx, dz);
-  if (distance < 0.025) {
+  if (distance <= 0.04) {
     cat.pathIndex += 1;
-    updateCat(dt, now);
+    if (cat.pathIndex >= cat.path.length) {
+      finishPath();
+    } else {
+      cat.distance = 0;
+      cat.moving = false;
+    }
+    needsRender = true;
     return;
   }
-  const step = Math.min(distance, dt * CAT_SPEED);
-  cat.x += dx / distance * step;
-  cat.z += dz / distance * step;
-  if (Math.abs(dx) > Math.abs(dz)) {
-    cat.direction = dx >= 0 ? "right" : "left";
-  } else {
-    cat.direction = dz >= 0 ? "down" : "up";
+
+  const desiredYaw = Math.atan2(-dx, -dz);
+  const yawDelta = shortestAngle(desiredYaw - cat.yaw);
+  const maxTurn = CAT_TURN_RATE * dt;
+  cat.yaw = shortestAngle(cat.yaw + clamp(yawDelta, -maxTurn, maxTurn));
+
+  const facing = Math.max(0, Math.cos(yawDelta));
+  let desiredSpeed = CAT_SPEED * (0.25 + 0.75 * facing);
+  if (cat.pathIndex === cat.path.length - 1) {
+    desiredSpeed *= clamp(distance / CAT_ARRIVE_RADIUS, CAT_MIN_SPEED, 1);
   }
+  if (Math.abs(yawDelta) > 2.2) desiredSpeed = 0;
+
+  const acceleration = 1 - Math.exp(-dt * CAT_ACCEL);
+  cat.speed += (desiredSpeed - cat.speed) * acceleration;
+  const step = Math.min(distance, Math.max(0, cat.speed) * dt);
+  cat.distance = step;
+  if (step > 0) {
+    cat.x += dx / distance * step;
+    cat.z += dz / distance * step;
+  }
+  cat.moving = step > 0;
+  cat.direction = directionForYaw(cat.yaw);
   if (distance <= step + 0.02) cat.pathIndex += 1;
   needsRender = true;
 }
@@ -660,6 +797,7 @@ function rotateSelected() {
   );
   persistFurniture(record, placed);
   world.selectObject(selectedId);
+  world.rebuildNavigation();
   needsRender = true;
 }
 
@@ -962,8 +1100,10 @@ function frame(now) {
     x: cat.x,
     z: cat.z,
     direction: cat.direction,
+    yaw: cat.yaw,
     moving: cat.moving,
-    speed: cat.moving ? CAT_SPEED : 0,
+    speed: cat.speed,
+    distance: cat.distance,
     time: now / 1000,
     dt,
   });
@@ -1044,7 +1184,10 @@ async function boot() {
     x: cat.x,
     z: cat.z,
     direction: cat.direction,
+    yaw: cat.yaw,
     moving: false,
+    speed: 0,
+    distance: 0,
     time: 0,
     dt: 0,
   });
@@ -1070,7 +1213,14 @@ window.__nekoHouseV2 = {
     ready: Boolean(world),
     mode: hostReady ? "host" : "preview",
     room: world?.roomForPoint(cat.x, cat.z),
-    cat: { x: cat.x, z: cat.z, moving: cat.moving },
+    cat: {
+      x: cat.x,
+      z: cat.z,
+      yaw: cat.yaw,
+      speed: cat.speed,
+      mode: cat.mode,
+      moving: cat.moving,
+    },
     selectedId,
     editMode,
     furniture: world?.furniture.size || 0,

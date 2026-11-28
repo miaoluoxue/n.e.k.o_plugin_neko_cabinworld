@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three.module.js";
 import { mergeGeometries } from "./vendor/BufferGeometryUtils.js";
 import { TOPDOWN_LAYOUTS } from "../topdown.js";
 import { createFurnitureEntity } from "../iso-room.js?v=furniture-models-11";
-import { YuiActor } from "./yui-actor.js?v=yui3d-49";
+import { YuiActor } from "./yui-actor.js?v=house-walk-1";
 
 const PALETTE = Object.freeze({
   paper: 0xfff4e4,
@@ -885,6 +885,7 @@ export class CabinHouseWorld {
     this.warmBulbMaterials = [];
     this.furniture = new Map();
     this.navigationObstacles = [];
+    this.navVersion = 0;
     this.layout = {};
     this.roomData = new Map(
       (worldData.rooms || [])
@@ -1882,8 +1883,10 @@ export class CabinHouseWorld {
     x,
     z,
     direction = "down",
+    yaw = null,
     moving = false,
     speed = 0,
+    distance = 0,
     time = 0,
     dt = 0,
   }) {
@@ -1896,8 +1899,10 @@ export class CabinHouseWorld {
       x,
       z,
       direction,
+      yaw,
       moving,
       speed: moving ? speed || 1.08 : 0,
+      distance,
       dt,
       time,
     });
@@ -2282,6 +2287,7 @@ export class CabinHouseWorld {
         maxZ: bounds.maxZ + CAT_RADIUS,
       });
     }
+    this.navVersion = (this.navVersion || 0) + 1;
   }
 
   blockNavigationAabb(box, target = this.navBlocked) {
@@ -2331,6 +2337,11 @@ export class CabinHouseWorld {
     return this.navBlocked[row * this.navWidth + column] === 0;
   }
 
+  pointWalkable(x, z) {
+    const cell = this.cellAt(x, z);
+    return this.cellWalkable(cell.column, cell.row);
+  }
+
   nearestWalkable(column, row) {
     if (this.cellWalkable(column, row)) return { column, row };
     for (let radius = 1; radius <= 12; radius += 1) {
@@ -2373,7 +2384,9 @@ export class CabinHouseWorld {
     const startIndex = startCell.row * this.navWidth + startCell.column;
     const targetIndex = targetCell.row * this.navWidth + targetCell.column;
     if (startIndex === targetIndex) {
-      return [this.cellCenter(targetCell.column, targetCell.row)];
+      return this.pointWalkable(to.x, to.z)
+        ? [{ x: to.x, z: to.z }]
+        : [this.cellCenter(targetCell.column, targetCell.row)];
     }
     const size = this.navWidth * this.navDepth;
     const costs = new Float32Array(size);
@@ -2438,7 +2451,9 @@ export class CabinHouseWorld {
     }
     cells.reverse();
     if (!cells.length) return [];
-    cells[cells.length - 1] = { x: to.x, z: to.z };
+    cells[cells.length - 1] = this.pointWalkable(to.x, to.z)
+      ? { x: to.x, z: to.z }
+      : this.cellCenter(targetCell.column, targetCell.row);
     const simplified = [];
     let anchor = { x: from.x, z: from.z };
     let index = 0;

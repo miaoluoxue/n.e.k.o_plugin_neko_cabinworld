@@ -40,6 +40,21 @@ function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
 }
 
+function normalizeYaw(yaw) {
+  return Math.atan2(Math.sin(yaw), Math.cos(yaw));
+}
+
+function directionForYaw(yaw) {
+  const step = Math.round(normalizeYaw(yaw) / (Math.PI / 2));
+  return {
+    0: "up",
+    1: "left",
+    2: "down",
+    "-1": "right",
+    "-2": "down",
+  }[step] || "down";
+}
+
 function expressionWeights(name) {
   switch (name) {
     case "smile":
@@ -117,6 +132,7 @@ export class YuiActor {
     this.direction = "down";
     this.moving = false;
     this.speed = 0;
+    this.distance = 0;
     this.phase = 0;
     this.time = 0;
     this.lastX = null;
@@ -294,9 +310,10 @@ export class YuiActor {
     this.root.visible = true;
   }
 
-  setDirection(direction) {
-    const next = DIRECTION_YAW[direction] ?? DIRECTION_YAW.down;
-    this.direction = direction;
+  setDirection(direction, yaw = null) {
+    const hasYaw = Number.isFinite(yaw);
+    const next = hasYaw ? normalizeYaw(yaw) : (DIRECTION_YAW[direction] ?? DIRECTION_YAW.down);
+    this.direction = hasYaw ? directionForYaw(next) : direction;
     this.targetYaw = next;
     if (this.lastYaw === null) this.root.rotation.y = next;
   }
@@ -318,8 +335,10 @@ export class YuiActor {
     x,
     z,
     direction = "down",
+    yaw = null,
     moving = false,
     speed = 0,
+    distance = 0,
     dt = 0,
     time = 0,
     action = "",
@@ -328,26 +347,31 @@ export class YuiActor {
     if (!this.loaded) return;
     const previousYaw = this.lastYaw ?? this.root.rotation.y;
     this.root.position.set(x, 0, z);
-    this.setDirection(direction);
+    this.setDirection(direction, yaw);
     this.updateFacing(dt);
     this.root.updateMatrixWorld(true);
     if (dt > 0 && this.lastX !== null) {
       const velocity = new THREE.Vector3(x - this.lastX, 0, z - this.lastZ)
         .applyQuaternion(this.root.quaternion.clone().invert())
         .divideScalar(Math.max(0.001, dt));
-      this.localVelocity.lerp(velocity, 0.2);
+      this.localVelocity.lerp(velocity, 0.2).clampLength(0, 3.2);
       let yawDelta = this.root.rotation.y - previousYaw;
       while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
       while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
-      this.turnVelocity += (
-        yawDelta / Math.max(0.001, dt) - this.turnVelocity
-      ) * 0.2;
+      this.turnVelocity = clamp(
+        this.turnVelocity + (
+          yawDelta / Math.max(0.001, dt) - this.turnVelocity
+        ) * 0.2,
+        -14,
+        14,
+      );
     }
     this.lastX = x;
     this.lastZ = z;
     this.lastYaw = this.root.rotation.y;
     this.moving = Boolean(moving);
     this.speed = Math.max(0, speed);
+    this.distance = Math.max(0, Number(distance) || 0);
     this.time = time;
     if (expression) this.expression = expression;
     if (action) this.setAction(action);
@@ -393,8 +417,8 @@ export class YuiActor {
   update(dt) {
     if (!this.loaded) return;
     this.clearExpiredAction();
-    if (this.moving) {
-      this.phase += dt * (Math.PI * 2 / this.gaitDuration);
+    if (this.moving && this.distance > 0) {
+      this.phase += this.distance / this.gaitStride() * Math.PI * 2;
     }
     this.resetBoneTargets();
 
@@ -738,13 +762,22 @@ export class YuiActor {
     this.orientBoneAt(limb.lower, limb.hand || limb.foot, targetWorld);
   }
 
+  legHalfStride() {
+    const stance = 0.62;
+    return this.moving
+      ? clamp(this.speed * this.gaitDuration * stance * 0.5, 0.08, 0.31)
+      : 0;
+  }
+
+  gaitStride() {
+    const stance = 0.62;
+    return Math.max(0.08, (2 * this.legHalfStride()) / stance);
+  }
+
   applyLegIk() {
     if (!this.legChains.length) return;
     const stance = 0.62;
-    const speed = this.moving ? Math.max(0.7, this.speed) : 0;
-    const halfStride = this.moving
-      ? clamp(speed * this.gaitDuration * stance * 0.5, 0.2, 0.31)
-      : 0;
+    const halfStride = this.legHalfStride();
     for (const leg of this.legChains) {
       const cycle = this.moving
         ? ((this.phase / (Math.PI * 2)) + leg.phaseOffset / (Math.PI * 2)) % 1
@@ -759,7 +792,7 @@ export class YuiActor {
           const t = (cycle - stance) / (1 - stance);
           const eased = t * t * (3 - 2 * t);
           z = halfStride - halfStride * 2 * eased;
-          lift = Math.sin(t * Math.PI) * 0.072;
+          lift = Math.sin(t * Math.PI) * clamp(halfStride * 0.23, 0.018, 0.072);
         }
       }
       const target = new THREE.Vector3(
