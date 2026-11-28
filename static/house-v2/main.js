@@ -34,12 +34,12 @@ const layoutButton = document.querySelector("#layout-toggle");
 const furnitureButton = document.querySelector("#furniture-toggle");
 
 async function loadFurnitureLibrary() {
-  // The reference library is a classic script and expects a global THREE.
-  // Point it at this module instance to avoid loading a second renderer copy.
+  // Keep the existing global for host integrations; the library itself imports
+  // the same pinned module instance and preloads GLBs before builders are used.
   window.THREE = THREE;
   if (window.PR?.builders) return window.PR;
   try {
-    await import("../vendor/furniture/assets.js?v=furniture-models-1");
+    await import("../vendor/furniture/assets.js?v=furniture-models-2");
     return window.PR || null;
   } catch (error) {
     console.warn("furniture model library unavailable", error);

@@ -5,18 +5,28 @@
 
 ## Three.js
 
+- Version: 0.170.0 (r170), pinned
+- Source: https://github.com/mrdoob/three.js/tree/r170
 - Location: `static/vendor/three/`
 - License: MIT
 - License text: `static/vendor/three/LICENSE.txt`
+- Local changes: example-module imports point to the local pinned `three.module.js`.
 
-## Furniture model library
+## Kenney Furniture Kit
 
+- Version: 2.0
+- Creator: Kenney, https://kenney.nl/assets/furniture-kit
 - Location: `static/vendor/furniture/`
-- License: MIT
+- License: Creative Commons Zero 1.0 (CC0-1.0)
 - License text: `static/vendor/furniture/LICENSE.txt`
+- Distribution mirror: https://github.com/WaviestSun/atelier-packs/releases/download/packs-2/kenney_furniture-kit.zip
+- Source archive SHA-256: `e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0`
+- Local changes: 25 selected GLBs are redistributed; the loader normalizes their
+  dimensions, recenters and grounds them, and applies the cabin color palette.
 
-The copyright and permission notices in those license files must be retained
-when redistributing the corresponding third-party code.
+CC0 permits use, modification and redistribution without mandatory attribution.
+The source and license are retained here for provenance. Three.js copyright and
+permission notices must be retained when redistributing that code.
 
 ## Yui character assets
 

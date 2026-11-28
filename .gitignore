@@ -6,7 +6,8 @@ __pycache__/
 .venv/
 venv/
 .vite/
-vendor/
+# Runtime dependencies under static/vendor are pinned and redistributed.
+# Keep only temporary vendor staging directories out of Git.
 /.vendor.staging-*
 /.vendor.backup-*
 dist/

@@ -199,26 +199,77 @@ def test_house_v2_loads_and_uses_furniture_library():
     main = (root / "main.js").read_text(encoding="utf-8")
     scene = (root / "cabin-house.js").read_text(encoding="utf-8")
     furniture = (ROOT / "static" / "iso-room.js").read_text(encoding="utf-8")
-    library = ROOT / "static" / "vendor" / "furniture" / "assets.js"
+    library = (ROOT / "static" / "vendor" / "furniture" / "assets.js").read_text(
+        encoding="utf-8"
+    )
     license_file = ROOT / "static" / "vendor" / "furniture" / "LICENSE.txt"
 
-    assert library.is_file() and library.stat().st_size > 30_000
+    assert "Kenney Furniture Kit" in library
+    assert "CC0-1.0" in library
     assert license_file.is_file()
-    assert "MIT License" in license_file.read_text(encoding="utf-8")
+    assert "Creative Commons Zero, CC0" in license_file.read_text(encoding="utf-8")
     assert "window.THREE = THREE" in main
     assert "../vendor/furniture/assets.js" in main
     assert "buildFromFurnitureLibrary" in furniture
     for builder in (
         'cat_bed: "bed"',
         'wardrobe: "wardrobe"',
+        'desk: "desk"',
         'sofa: "sofa"',
         'living_tv: "tv"',
         'bookshelf: "shelf"',
-        'record_player: "record"',
+        'tea_table: "table"',
+        'floor_lamp: "lamp"',
+        'living_plant: "plant"',
+        'balcony_chair: "chair"',
+        'fridge: "fridge"',
+        'kitchen_counter: "kitchenCounter"',
+        'stove: "stove"',
+        'kitchen_sink: "kitchenSink"',
+        'dining_table: "diningTable"',
+        'bathroom_sink: "bathroomSink"',
+        'bathtub: "bathtub"',
+        'washing_machine: "washer"',
+        'entry_bench: "bench"',
+        'coat_rack: "coatRack"',
+        'microwave: "microwave"',
+        'coffee_machine: "coffeeMachine"',
+        'table_lamp: "tableLamp"',
+        'soft_rug: "rug"',
     ):
         assert builder in furniture
+    assert "using procedural fallback" in furniture
     assert "FURNITURE_GRID = 0.25" in scene
     assert "WALL_ATTACH_DISTANCE = 0.62" in scene
+    three = ROOT / "static" / "vendor" / "three"
+    for name in ("three.module.js", "GLTFLoader.js", "BufferGeometryUtils.js"):
+        assert (three / name).stat().st_size > 10_000
+    assert "MIT License" in (three / "LICENSE.txt").read_text(encoding="utf-8")
+
+
+def test_kenney_models_are_complete_valid_glb_assets():
+    model_root = ROOT / "static" / "vendor" / "furniture" / "models"
+    expected = {
+        "bedDouble", "bookcaseClosedDoors", "desk", "bookcaseOpen",
+        "loungeSofaLong", "cabinetTelevision", "televisionModern", "tableCoffee",
+        "lampRoundFloor", "pottedPlant", "loungeChair", "kitchenFridgeLarge",
+        "kitchenCabinet", "kitchenStoveElectric", "kitchenSink", "tableCrossCloth",
+        "bathroomSink", "bathtub", "washer", "benchCushion", "coatRackStanding",
+        "kitchenMicrowave", "kitchenCoffeeMachine", "lampRoundTable", "rugRounded",
+    }
+    assert {path.stem for path in model_root.glob("*.glb")} == expected
+    library = (model_root.parent / "assets.js").read_text(encoding="utf-8")
+    for name in sorted(expected):
+        assert f'"{name}"' in library
+        data = (model_root / f"{name}.glb").read_bytes()
+        assert data[:4] == b"glTF"
+        assert int.from_bytes(data[4:8], "little") == 2
+        assert int.from_bytes(data[8:12], "little") == len(data)
+        json_length = int.from_bytes(data[12:16], "little")
+        assert data[16:20] == b"JSON"
+        document = json.loads(data[20:20 + json_length])
+        assert document["asset"]["version"] == "2.0"
+        assert document.get("meshes")
 
 
 def test_world_and_config_are_data_only():

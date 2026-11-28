@@ -769,30 +769,35 @@ function buildFromFurnitureLibrary(T, group, id) {
     sofa: "sofa",
     living_tv: "tv",
     tea_table: "table",
-    record_player: "record",
     floor_lamp: "lamp",
     living_plant: "plant",
-    floor_cushion: "beanbag",
     balcony_chair: "chair",
+    fridge: "fridge",
+    kitchen_counter: "kitchenCounter",
+    stove: "stove",
+    kitchen_sink: "kitchenSink",
+    dining_table: "diningTable",
+    bathroom_sink: "bathroomSink",
+    bathtub: "bathtub",
+    washing_machine: "washer",
+    entry_bench: "bench",
+    coat_rack: "coatRack",
+    microwave: "microwave",
+    coffee_machine: "coffeeMachine",
+    table_lamp: "tableLamp",
+    soft_rug: "rug",
   };
   const builderName = mapping[id];
   if (!builderName || typeof builders[builderName] !== "function") return false;
-  const entity = builders[builderName]();
-  if (!entity) return false;
-  group.add(entity);
-  if (id === "cat_bed") {
-    for (const x of [-0.62, 0.62]) {
-      const ear = new T.Mesh(
-        new T.ConeGeometry(0.2, 0.38, 3),
-        mat(T, PALETTE.creamDark),
-      );
-      ear.position.set(x, 1.48, -0.92);
-      ear.rotation.y = Math.PI / 4;
-      ear.castShadow = true;
-      group.add(ear);
-    }
+  try {
+    const entity = builders[builderName]();
+    if (!entity) return false;
+    group.add(entity);
+    return true;
+  } catch (error) {
+    console.warn(`Furniture model failed: ${id}; using procedural fallback`, error);
+    return false;
   }
-  return true;
 }
 
 function buildSofa(T, group, color = PALETTE.mint) {

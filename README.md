@@ -161,12 +161,12 @@ V2 的家具碰撞来自合并后的真实模型几何，而不是旧俯视贴�
 门洞封墙，因此家具能贴墙但不会把门堵死。六间房已在 1280×720 下完成门位、遮挡与
 默认落点检查，检查总览见 `docs/images/rooms/v2-six-room-check-1280.png`。
 
-Three.js 位于 `static/vendor/three/`，家具模型构建器位于
-`static/vendor/furniture/assets.js`。第三方代码许可保存在
-`static/vendor/furniture/LICENSE.txt`。
-全屋 V2 的建筑、家具和光照代码位于 `static/house-v2/cabin-house.js`，
-启动时会直接加载 `assets.js` 的床、书架、沙发、电视等家具构建器，并映射到
-本项目房间；全屋尺寸、碰撞、互动点和相机仍由本项目维护。
+固定版本 Three.js r170 位于 `static/vendor/three/`。家具使用 Kenney Furniture
+Kit 2.0 的 25 个精选 GLB，在 `static/vendor/furniture/assets.js` 中预载、统一配色并
+归一化尺寸，为床、书架、沙发、电视、厨房和卫浴等 24 类现有物件提供构建器。
+CC0 许可与来源校验值见 `THIRD-PARTY-NOTICES.md`。
+全屋 V2 的建筑、家具和光照代码位于 `static/house-v2/cabin-house.js`。对象 ID、碰撞、
+互动点和相机仍由本项目维护；单件模型缺失或构建失败会回退到原程序化家具。
 
 ## 开发检查
 
@@ -179,8 +179,8 @@ python -m plugin.neko_plugin_cli check .
 
 ## 版权与许可
 
-项目代码、房间与家具素材、UI 源图和展示图的著作权归 `miaoluoxue` 所有，
-并按 Apache License 2.0 开源。Yui 角色模型、动作数据和派生角色外观归
+项目代码、项目原创房间与家具素材、UI 源图和展示图的著作权归 `miaoluoxue`
+所有，并按 Apache License 2.0 开源。Yui 角色模型、动作数据和派生角色外观归
 [N.E.K.O 宿主项目](https://github.com/Project-N-E-K-O/N.E.K.O) 所有，
 不纳入本项目的素材权属声明或 Apache-2.0 再许可。分发时必须保留
 [`LICENSE`](./LICENSE) 和 [`NOTICE`](./NOTICE)。

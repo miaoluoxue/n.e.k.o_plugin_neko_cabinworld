@@ -30,8 +30,10 @@ Git。
 ## 家具与电器
 
 - 当前住宅共 48 件独立家具实体。
-- 床、衣柜、书桌、书架、沙发、电视、茶几、唱片柜、落地灯、绿植、懒人沙发、
-  木椅和宠物猫使用带细节的程序化模型。
+- 床、衣柜、书桌、书架、沙发、电视、厨房和卫浴等 24 类物件使用 Kenney
+  Furniture Kit 2.0 的 25 个 CC0 GLB；加载器统一配色、居中、落地并归一化尺寸。
+- 唱片机、懒人沙发、宠物猫及没有可靠对应模型的物件继续使用程序化模型；
+  单件 GLB 缺失或构建失败也会自动回退，不影响其他家具。
 - 十件小家电具有独立碰撞和互动：微波炉、电饭煲、电热水壶、空气炸锅、咖啡机、
   空气净化器、扫地机器人、吹风机、台灯和加湿器。
 - 厨房电器放在真实支撑台面；互动时角色优先走到台面前沿。
@@ -65,12 +67,13 @@ Git。
 - `static/assets/cat/`：猫娘动作兜底图。
 - `static/assets/materials/walls/`：六套墙面颜色、法线和粗糙度。
 - `static/assets/materials/floors/`：六套地面材质。
-- `static/vendor/three/`：Three.js 模块和许可。
-- `static/vendor/furniture/`：家具模型库和许可。
+- `static/vendor/three/`：固定版本 Three.js r170、本地模块和 MIT 许可。
+- `static/vendor/furniture/`：Kenney Furniture Kit 2.0 的 25 个精选 GLB、加载器和
+  CC0 许可；来源压缩包 SHA-256 已记录。
 - `art-source/furniture/five-view/`：15 张卧室、客厅、书房、阳台和家电五视图设计稿，
   只作为后续建模源，不进入运行时。
 
-房间、家具、UI 和项目自有开发素材的著作权归 `miaoluoxue` 所有，项目原创内容按
+项目原创房间、家具、UI 和开发素材的著作权归 `miaoluoxue` 所有，原创内容按
 Apache-2.0 授权。Yui 角色模型、动作数据和派生外观归
 [N.E.K.O 宿主项目](https://github.com/Project-N-E-K-O/N.E.K.O) 所有，不适用本项目
 Apache-2.0。第三方组件继续使用各自许可，详见
@@ -81,18 +84,21 @@ Apache-2.0。第三方组件继续使用各自许可，详见
 
 - 48 件家具在房间边界内，互不重叠。
 - 48/48 件家具都能从住宅中枢走到合法互动点。
+- 25 个 GLB 和 24 个家具构建器在浏览器中全部加载成功，无控制台警告或异常。
+- 24 个第三方构建器均通过落地和正尺寸检查；书桌、厨房和卫浴台面保持原支撑高度。
 - 十件家电均保持独立模型、碰撞、拖动和存档身份。
 - 厨房和卫生间门洞寻路通过。
 - 卧床上步、沙发入座、宠物猫互动和微波炉台面互动均完成浏览器实测。
 - 六间房在 1280×720 使用独立机位完成门位、落点与遮挡检查。
 - 独立家具、家电五视图已按卧室、客厅、书房、阳台分组归档。
-- `pytest` 49 passed，Ruff、V2 JavaScript 语法检查和 `git diff --check` 通过。
+- `pytest` 50 passed，Ruff、V2 JavaScript 语法检查和 `git diff --check` 通过。
 
 最终总览：
 
+- `docs/images/showcase/v2-kenney-furniture-overview.png`
+- `docs/images/showcase/v2-kenney-furniture-kitchen.png`
 - `docs/images/showcase/v2-six-room-layout-final.png`
 - `docs/images/showcase/v2-home-overview-final.png`
-- `docs/images/showcase/v2-furniture-upgrade.png`
 
 ## 下一阶段
 
